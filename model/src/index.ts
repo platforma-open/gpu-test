@@ -14,6 +14,7 @@ export const platforma = BlockModelV3.create({ dataModel: blockDataModel, kind }
     gpuMemory: data.gpuMemory.trim(),
     cpu: data.cpu.trim(),
     mem: data.mem.trim(),
+    cpuFallback: data.cpuFallback,
   }))
 
   // Inverse of `init`: the same fields, projected back out for template export.
