@@ -5,29 +5,16 @@ assets := import("@platforma-sdk/workflow-tengo:assets")
 gpuInfoSw := assets.importSoftware("@platforma-open/milaboratories.gpu-test.gpu-info:main")
 
 wf.body(func(args) {
-	b := exec.builder().
-		software(gpuInfoSw)
-
-	// Direct resource request via the new .resources({ onCPU, onGPU }) API.
-	// The user types explicit cpu / mem / gpuMemory in the UI. When gpuMemory is
-	// set we pass both onCPU and onGPU: the SDK reads exec.hasGpu at render time
-	// and takes the onGPU allocation on a GPU-capable backend, the onCPU one
-	// otherwise (adaptive). This lets the detection block still run on a CPU-only
-	// backend instead of failing fast.
+	// The user types explicit cpu / mem / gpuMemory in the UI.
 	cpu := (args.cpu != undefined && args.cpu != "") ? int(args.cpu) : 1
 	ram := (args.mem != undefined && args.mem != "") ? args.mem : "1GiB"
 	useGPU := args.gpuMemory != undefined && args.gpuMemory != ""
+	cpuFallback := args.cpuFallback == undefined || args.cpuFallback
 
-	if useGPU {
-		b = b.resources({
-			onCPU: { cpu: cpu, ram: ram },
-			onGPU: { cpu: cpu, ram: ram, vram: args.gpuMemory }
-		})
-	} else {
-		b = b.resources({
-			onCPU: { cpu: cpu, ram: ram }
-		})
-	}
+	b := exec.builder().
+		software(gpuInfoSw).
+		cpu(cpu).
+		mem(ram)
 
 	b = b.arg("--seed").arg(string(args.seed))
 	b = b.arg("--block-id").arg(wf.getBlockId())
@@ -35,10 +22,26 @@ wf.body(func(args) {
 		b = b.arg("--matrix-size").arg(string(args.matrixSize))
 	}
 
-	gpuInfo := b.
+	b = b.
 		saveFileContent("gpu-info.json").
-		saveStdoutStream().
-		run()
+		saveStdoutStream()
+
+	if useGPU {
+		// The GPU request goes to the backend as is, also when the backend has no GPU.
+		// The backend then reports the failure reason GPUMissed.
+		if cpuFallback {
+			// The CPU-only plan is a copy of the command without the GPU request.
+			// It runs when the backend reports GPUMissed for the GPU plan.
+			cpuOnly := b.copy()
+			b = b.
+				gpuMemory(args.gpuMemory).
+				fallbacks({ GPUMissed: [{ name: "cpuOnly", builder: cpuOnly }] })
+		} else {
+			b = b.gpuMemory(args.gpuMemory)
+		}
+	}
+
+	gpuInfo := b.run()
 
 	return {
 		outputs: {

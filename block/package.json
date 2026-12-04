@@ -59,7 +59,8 @@
       "supportedPlatforms": [
         "linux-x64",
         "linux-aarch64"
-      ]
+      ],
+      "changelog": "file:CHANGELOG.md"
     }
   }
 }

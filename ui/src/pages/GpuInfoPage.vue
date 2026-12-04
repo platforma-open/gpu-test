@@ -3,6 +3,7 @@ import {
   PlBlockPage,
   PlBtnGhost,
   PlBtnSecondary,
+  PlCheckbox,
   PlDropdown,
   PlLogView,
   PlSlideModal,
@@ -70,6 +71,10 @@ function rerun() {
           { value: '60GiB', label: '60 GiB' },
         ]"
       />
+
+      <PlCheckbox v-model="app.model.data.cpuFallback" :disabled="app.model.data.gpuMemory === ''">
+        Fall back to CPU-only mode when no GPU is available
+      </PlCheckbox>
 
       <PlDropdown
         v-model="app.model.data.cpu"
